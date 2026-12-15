@@ -104,6 +104,14 @@
       .btn:disabled{opacity:.4;cursor:default}
       .hint{color:var(--cream-dim);font-size:14px;line-height:1.45;margin:12px 2px 0}
       .hint b{color:var(--cream)}
+      .demo-badge{display:inline-block;background:var(--gold);color:#2E2000;font-weight:900;
+        font-size:14px;letter-spacing:.08em;text-transform:uppercase;border-radius:99px;
+        padding:7px 14px;margin-bottom:14px}
+      .demo-badge[hidden]{display:none}
+      .demo-link-wrap{margin:12px 2px 0}
+      .demo-link{color:var(--aqua-bright);font-weight:800;font-size:15px;text-decoration:none;
+        border:1px solid rgba(46,196,206,.55);border-radius:99px;padding:9px 16px;display:inline-block}
+      .demo-link:active{background:rgba(46,196,206,.16)}
 
       @media(max-width:899px){
         .controls{position:sticky;bottom:0;z-index:5;margin:16px -18px -18px;
@@ -184,6 +192,7 @@
 
       <div class="layout">
         <section class="stage" aria-label="Session timer">
+          <div class="demo-badge" id="demoBadge" hidden>Demo — sped up · 1 second = 1 minute</div>
           <div class="seg-label">
             <span class="what" id="segWhat">Warm-up</span>
             <span class="when" id="segWhen">5:00–5:15 PM</span>
@@ -225,7 +234,8 @@
               <button class="btn" id="testBtn" type="button">Test buzz</button>
             </div>
           </div>
-          <p class="hint"><b>Starting late?</b> Tap <b>Sync</b> and it jumps to wherever the 5:00 PM run sheet should be right now — or tap any row in the schedule to start from there. Keep this screen open and the ringer on; the screen stays awake while the session runs.</p>
+          <p class="hint" id="hintText"><b>Starting late?</b> Tap <b>Sync</b> and it jumps to wherever the 5:00 PM run sheet should be right now — or tap any row in the schedule to start from there. Keep this screen open and the ringer on; the screen stays awake while the session runs.</p>
+          <p class="demo-link-wrap"><a class="demo-link" id="demoLink" href="?demo=1">Watch demo — a running session, sped up for parents →</a></p>
         </section>
 
         <div>
@@ -242,7 +252,7 @@
               <button class="test-btn tend" type="button" data-test="change">Changeover<small>one long · swap nets</small></button>
             </div>
             <ul class="legend">
-              <li><span class="dot" style="background:var(--gold)"></span><b>3 min left</b> — two short buzzes. Next girl pads up.</li>
+              <li><span class="dot" style="background:var(--gold)"></span><b>3 min left</b> — two short buzzes. Next girl: pad up now, 3 minutes to changeover.</li>
               <li><span class="dot" style="background:var(--orange-bright)"></span><b>1 min left</b> — three short buzzes. Last-minute warning to the batters.</li>
               <li><span class="dot" style="background:var(--aqua-bright)"></span><b>Slot over</b> — one long buzz. Changeover, 1 minute to swap.</li>
             </ul>
@@ -323,6 +333,15 @@
       }
       function segStartClock(s){ return fmtClock(START_MIN + s.offset / 60); }
 
+      /* Demo mode (?demo=1): opens mid-session at 60x for parents.
+         1 real second = 1 session minute. Never reads or writes the
+         real session's saved state. */
+      var DEMO = false;
+      try { DEMO = new URLSearchParams(window.location.search).get("demo") === "1"; } catch(e){}
+      var SPEED = DEMO ? 60 : 1;
+      var DEMO_IDX = 3;                 // Slot 2: Shreya P / Jiya, Anika S next
+      var DEMO_REMAINING_MS = 420 * 1000; // 7:00 left: pad-up call in 4s, changeover in 7s
+
       /* ---------------- State ---------------- */
       var PRE = { type:"pre", dur:1800, label:"Warm-up starts in" };
       var state = {
@@ -331,16 +350,18 @@
         endsAt:0,               // epoch ms when current segment ends (running)
         remainingMs:SEGMENTS[0].dur * 1000,
         fired:{},               // alert keys fired for current segment
-        sound:true, voice:true
+        sound:!DEMO, voice:!DEMO  // demo starts silent until Test buzz
       };
       var STORE_KEY = "net-planner-v1";
 
       function seg(){ return state.idx < 0 ? PRE : SEGMENTS[state.idx]; }
       function remainingMs(){
-        if (state.mode === "running") return state.endsAt - Date.now();
+        if (state.mode === "running") return (state.endsAt - Date.now()) * SPEED;
         return state.remainingMs;
       }
+      function endsAtFromRemaining(remMs){ return Date.now() + remMs / SPEED; }
       function save(){
+        if (DEMO) return;
         try {
           localStorage.setItem(STORE_KEY, JSON.stringify({
             mode:state.mode, idx:state.idx, endsAt:state.endsAt,
@@ -440,10 +461,13 @@
           if (s.type === "cool") return { banner:"3 minutes — nearly done", voice:"Three minutes. Nearly done." };
           if (!p) return { banner:"3 minutes — last slot", voice:"Three minutes. Last slot." };
           if (p.viaBreak) return {
-            banner:"3 minutes — break next. " + p.name + ", pad up during the break",
-            voice:"Three minutes. Break next. " + p.name + ", pad up during the break." };
-          return { banner:"3 minutes — " + p.name + ", pad up",
-                   voice:"Three minutes. " + p.name + ", pad up." };
+            banner:"Pad up now, " + p.name + " — break next, pad up during the break",
+            voice:p.name + ", pad up now. Break next, pad up during the break." };
+          if (s.type === "slot") return {
+            banner:"Pad up now, " + p.name + " — 3 minutes to changeover",
+            voice:p.name + ", pad up now. Three minutes to changeover." };
+          return { banner:"Pad up now, " + p.name + " — 3 minutes left",
+                   voice:p.name + ", pad up now. Three minutes left." };
         }
         if (kind === "lastmin") {
           if (s.type === "slot") {
@@ -495,7 +519,7 @@
         if (bannerTimer) clearTimeout(bannerTimer);
         if (!sticky) bannerTimer = setTimeout(function(){
           bannerEl.className = "alert-banner";
-        }, 45000);
+        }, DEMO ? 4000 : 45000);
       }
       function fireAlert(kind){
         var copy = alertCopy(kind, state.idx);
@@ -515,7 +539,7 @@
         state.remainingMs = remainingOverrideMs != null ? remainingOverrideMs : durMs;
         if (keepRunning) {
           state.mode = "running";
-          state.endsAt = Date.now() + state.remainingMs;
+          state.endsAt = endsAtFromRemaining(state.remainingMs);
           requestWake();
         }
         /* Landing mid-segment (sync / restore): mark passed warnings as fired,
@@ -537,6 +561,7 @@
         while (true) {
           i++;
           if (i >= SEGMENTS.length) {
+            if (DEMO) { startDemo(); return; }
             state.mode = "done"; state.idx = SEGMENTS.length - 1;
             state.remainingMs = 0; releaseWake();
             fireAlertFor(SEGMENTS.length - 1);
@@ -549,7 +574,7 @@
         var endedIdx = i - 1;
         state.idx = i; state.fired = {};
         state.remainingMs = SEGMENTS[i].dur * 1000 - overshoot;
-        state.endsAt = Date.now() + state.remainingMs;
+        state.endsAt = endsAtFromRemaining(state.remainingMs);
         var remSec = state.remainingMs / 1000;
         if (remSec <= 180) state.fired.padup = true;
         if (remSec <= 60) state.fired.lastmin = true;
@@ -568,7 +593,7 @@
         if (!state.fired.lastmin && d > 60 && remSec <= 60) { state.fired.lastmin = true; fireAlert("lastmin"); save(); }
         render();
       }
-      setInterval(tick, 200);
+      setInterval(tick, DEMO ? 50 : 200);
 
       /* ---------------- Controls ---------------- */
       var mainBtn = document.getElementById("mainBtn");
@@ -591,7 +616,7 @@
           save(); render();
         } else if (state.mode === "paused") {
           state.mode = "running";
-          state.endsAt = Date.now() + state.remainingMs;
+          state.endsAt = endsAtFromRemaining(state.remainingMs);
           requestWake(); save(); render();
         } else if (state.mode === "done") {
           startFrom(0);
@@ -605,6 +630,7 @@
         if (state.mode === "done") return;
         var next = state.idx + 1;
         if (next >= SEGMENTS.length) {
+          if (DEMO) { startDemo(); return; }
           state.mode = "done"; state.remainingMs = 0; releaseWake(); save(); render(); return;
         }
         enterSegment(next, state.mode === "running" || state.mode === "idle" ? true : false);
@@ -623,6 +649,7 @@
         save(); render();
       });
       document.getElementById("resetBtn").addEventListener("click", function(){
+        if (DEMO) { startDemo(); window.scrollTo({ top:0, behavior:"smooth" }); return; }
         state.mode = "idle"; state.idx = 0; state.fired = {};
         state.remainingMs = SEGMENTS[0].dur * 1000;
         releaseWake();
@@ -632,6 +659,10 @@
         window.scrollTo({ top:0, behavior:"smooth" });
       });
       document.getElementById("syncBtn").addEventListener("click", function(){
+        if (DEMO) {
+          showBanner("Demo is sped up 60x, so Sync is off here. On the day, Sync jumps to wherever the 5:00 PM run sheet should be.", "info");
+          return;
+        }
         unlockAudio();
         var now = new Date();
         var mins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
@@ -663,17 +694,24 @@
           }
         }
       });
+      function enableDemoSound(){
+        if (!DEMO || (state.sound && state.voice)) return;
+        state.sound = true; state.voice = true;
+        soundToggle.checked = true; voiceToggle.checked = true;
+      }
       document.getElementById("testBtn").addEventListener("click", function(){
+        enableDemoSound();
         unlockAudio(); playPattern("change");
         showBanner("Test — that's the changeover buzz (one long). Try the three patterns below too.", "info");
         speak("Changeover test.");
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-test]"), function(btn){
         btn.addEventListener("click", function(){
+          enableDemoSound();
           unlockAudio();
           var kind = btn.getAttribute("data-test");
           playPattern(kind);
-          if (kind === "padup") { showBanner("3 minutes — next girl, pad up (test)", "padup"); speak("Three minutes. Pad up."); }
+          if (kind === "padup") { showBanner("Pad up now — 3 minutes to changeover (test)", "padup"); speak("Pad up now. Three minutes to changeover."); }
           if (kind === "lastmin") { showBanner("1 minute left (test)", "lastmin"); speak("One minute left."); }
           if (kind === "change") { showBanner("Changeover — swap nets (test)", "change"); speak("Changeover."); }
         });
@@ -708,6 +746,16 @@
          in Net B, and who pads up next for Net A — before the start and
          during warm-up / break / changeover they preview who is coming in,
          with the sub-line saying so. */
+      /* Next-card pad-up wording: count down to the pad-up moment,
+         then count down to the changeover. */
+      function goPadUpText(secUntilPadUp){
+        var m = Math.max(1, Math.ceil(secUntilPadUp / 60));
+        return "Go pad up in " + m + (m === 1 ? " minute" : " minutes");
+      }
+      function padUpNowText(remSec){
+        if (remSec <= 60) return "Pad up now \u2014 1 minute to changeover";
+        return "Pad up now \u2014 " + Math.ceil(remSec / 60) + " minutes to changeover";
+      }
       function cardInfo(){
         var s = seg(), i = state.idx, remSec = remainingMs() / 1000;
         var live = state.mode === "running" || state.mode === "paused";
@@ -732,7 +780,9 @@
                          : "Bats first at " + segStartClock(first))
             : "First in after warm-up · " + segStartClock(first)];
           out.b = [first.b, first.b === "—" ? "Empty for the first slot" : "First on the machine"];
-          out.next = [second.a, "Next into Net A after " + first.a];
+          out.next = [second.a, s.type === "warm" && live
+            ? goPadUpText(remSec + first.dur - 180)
+            : "Next into Net A after " + first.a];
           out.padA = s.type === "warm" && padWindow;
           return out;
         }
@@ -748,7 +798,7 @@
           out.b = [resume.b, resume.b === beforeBreak.a
             ? "Moves Net A \u2192 Net B after the break"
             : "Resumes on the machine after the break"];
-          out.next = [afterResume.a, "Next into Net A after " + resume.a];
+          out.next = [afterResume.a, goPadUpText(remSec + resume.dur - 180)];
           out.padA = out.padB = padWindow;
           return out;
         }
@@ -770,7 +820,7 @@
           out.b = [incoming.b, incoming.b === "—" ? "Empty this slot"
             : (prev && incoming.b === prev.a ? "Moving Net A \u2192 Net B now" : "Coming in now")];
           if (following && following.a !== "—")
-            out.next = [following.a, "Next into Net A after " + incoming.a];
+            out.next = [following.a, goPadUpText(remSec + incoming.dur - 180)];
           else if (following)
             out.next = ["—", following.b + " finishes on the machine — no one else to pad up"];
           else
@@ -786,8 +836,8 @@
         if (nextSeg && nextSeg.type === "break") {
           var resumeAfterBreak = nextSlotAfter(i + 1);
           out.next = [resumeAfterBreak.a, padWindow
-            ? "Pad up during the break — into Net A at " + segStartClock(resumeAfterBreak)
-            : "Into Net A after the break · " + segStartClock(resumeAfterBreak)];
+            ? padUpNowText(remSec)
+            : goPadUpText(remSec - 180)];
           out.padNext = padWindow;
         } else if (!nextSeg || nextSeg.type === "cool") {
           out.next = ["—", "Cool-down next — batting finished after this slot"];
@@ -795,8 +845,8 @@
           var nextIn = SEGMENTS[i + 2];
           if (nextIn.a !== "—") {
             out.next = [nextIn.a, padWindow
-              ? "Pad up now — ready for Net A"
-              : "Next into Net A · pad up with 3 min left"];
+              ? padUpNowText(remSec)
+              : goPadUpText(remSec - 180)];
             out.padNext = padWindow;
           } else {
             out.next = ["—", nextIn.b + " finishes on the machine — no one else to pad up"];
@@ -885,7 +935,27 @@
         });
       }
 
+      /* ---------------- Demo ---------------- */
+      function startDemo(){
+        enterSegment(DEMO_IDX, true, DEMO_REMAINING_MS, false);
+        showBanner("Demo — Slot 2 running at 60x. Watch Anika S get the pad-up call.", "info");
+      }
+
       /* ---------------- Init ---------------- */
+      if (DEMO) {
+        document.getElementById("demoBadge").hidden = false;
+        document.getElementById("hintText").innerHTML =
+          "<b>Demo for parents:</b> a running session at 60\u00d7 — 1 second here is 1 minute on the day. " +
+          "Watch the gold pad-up alert at 3 minutes, the 1-minute warning, then the changeover and the cards updating. " +
+          "Sound and voice are off until you tap <b>Test buzz</b>.";
+        var demoLink = document.getElementById("demoLink");
+        demoLink.href = "?";
+        demoLink.textContent = "Exit demo — open the real timer \u2192";
+        soundToggle.checked = state.sound;
+        voiceToggle.checked = state.voice;
+        renderSchedule();
+        startDemo();
+      } else {
       restore();
       soundToggle.checked = state.sound;
       voiceToggle.checked = state.voice;
@@ -898,7 +968,7 @@
             state.mode = "done"; state.idx = SEGMENTS.length - 1; state.remainingMs = 0; break;
           }
           state.idx = i; state.fired = {};
-          state.endsAt = Date.now() + SEGMENTS[i].dur * 1000 - overshoot;
+          state.endsAt = Date.now() + (SEGMENTS[i].dur * 1000 - overshoot) / SPEED;
           if (remainingMs() / 1000 <= 180) state.fired.padup = true;
           if (remainingMs() / 1000 <= 60) state.fired.lastmin = true;
         }
@@ -906,6 +976,7 @@
       }
       renderSchedule();
       render();
+      }
     </script>
   </body>
 </html>
