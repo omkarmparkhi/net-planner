@@ -30,3 +30,7 @@ Build me a live-synced cricket net session timer web app called "Net Planner", d
 - Free tier only. State storage can be Vercel Blob/KV/Upstash — your choice, justify it.
 - Test before delivering: correct password advances past the gate, wrong password rejected, host action appears on a second device/browser within ~2s, pause/resume/skip/reset all sync, runtime reorder syncs, creating a second schedule for another date works, demo runs through pad-up → 1-min → changeover, refresh mid-session recovers correct state. Leave the session reset to idle when done.
 - Give me: viewer link, demo link, host link, and a one-paragraph explanation of how sync works.
+
+## App feel
+- It should feel like a full-blown phone app delivered over HTML: installable PWA (manifest, icon, standalone display, theme colour), app-like full-screen layout, smooth transitions, no browser-page look. Parents should be able to add it to their home screen and open it like an app.
+- No ugly utility controls on the home page: no "Test buzz", no sound-test buttons, no toggles cluttering the main screen. Sound/vibration/voice settings live behind a small settings icon. The home screen is only: countdown, Net A / Net B / Next cards, status line, and the essential session buttons (host) or nothing extra (viewer).
