@@ -56,22 +56,27 @@
       .bar.session{height:5px;margin:0 0 16px}
       .bar.session>i{background:var(--gold)}
 
-      .nets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-      .net{border-radius:16px;padding:14px 14px 16px;background:rgba(10,42,64,.55);border:1px solid var(--line);min-height:118px}
-      .net .net-name{font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
-      .net.a .net-name{color:var(--orange-bright)}
-      .net.b .net-name{color:var(--aqua-bright)}
-      .net .net-sub{font-size:13px;color:var(--cream-dim);font-weight:600;margin-top:1px}
-      .net .batter{font-size:clamp(23px,6.4vw,40px);font-weight:900;line-height:1.1;margin-top:8px;overflow-wrap:anywhere}
-      .net .batter.empty{color:rgba(243,234,214,.35)}
-      .net.dim .batter{color:var(--cream-dim)}
-
-      .nextup{margin-top:12px;border-radius:14px;padding:13px 15px;background:rgba(0,96,110,.35);
-        border:1px solid rgba(46,196,206,.35);font-size:17px;font-weight:700;line-height:1.35}
-      .nextup .tag{display:block;font-size:12px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--aqua-bright);margin-bottom:2px}
-      .nextup.padup{background:rgba(238,186,64,.16);border-color:var(--gold)}
-      .nextup.padup .tag{color:var(--gold)}
-      .nextup b{color:#fff}
+      /* Three always-visible batter cards: Net A, Net B, Next to pad up */
+      .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;
+        grid-template-areas:"a b" "next next"}
+      .card{border-radius:18px;padding:15px 16px 17px;min-height:132px;
+        background:rgba(10,42,64,.55);border:1px solid var(--line)}
+      .card.a{grid-area:a;background:rgba(208,98,42,.16);border-color:rgba(240,123,63,.55)}
+      .card.b{grid-area:b;background:rgba(0,96,110,.30);border-color:rgba(46,196,206,.45)}
+      .card.next{grid-area:next;min-height:122px;background:rgba(238,186,64,.13);border-color:rgba(238,186,64,.55)}
+      .card .card-name{font-size:14px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+      .card.a .card-name{color:var(--orange-bright)}
+      .card.b .card-name{color:var(--aqua-bright)}
+      .card.next .card-name{color:var(--gold)}
+      .card .batter{font-size:clamp(32px,8.5vw,46px);font-weight:900;line-height:1.08;margin-top:7px;overflow-wrap:anywhere;color:#fff}
+      .card.next .batter{font-size:clamp(36px,9.5vw,52px)}
+      .card .batter.empty{color:rgba(243,234,214,.35)}
+      .card .card-sub{font-size:14.5px;color:var(--cream-dim);font-weight:700;margin-top:5px;line-height:1.35}
+      /* Pad-up moment: the card that must act goes solid gold */
+      .card.padup{background:var(--gold);border-color:var(--gold)}
+      .card.padup .card-name{color:#7A5200}
+      .card.padup .batter{color:#2E2000}
+      .card.padup .card-sub{color:#5C4300}
 
       .alert-banner{display:none;margin-top:12px;border-radius:14px;padding:14px 15px;
         font-size:19px;font-weight:900;line-height:1.3;text-align:center}
@@ -105,6 +110,21 @@
           padding:12px 18px calc(14px + var(--bottom-pad));
           background:linear-gradient(180deg,rgba(14,58,87,0),var(--navy2) 26%);
           border-radius:0 0 20px 20px}
+      }
+      /* Phones: keep countdown + all three cards clear of the sticky controls */
+      @media(max-width:560px){
+        .stage{padding:16px 14px 14px}
+        .countdown{font-size:clamp(72px,21.5vw,168px)}
+        .countdown-sub{font-size:14px}
+        .card{padding:12px 13px 13px;min-height:108px}
+        .card.next{min-height:100px}
+        .card .card-name{font-size:11.5px;letter-spacing:.09em;white-space:nowrap}
+        .card .batter{font-size:34px;margin-top:5px}
+        .card.next .batter{font-size:38px}
+        .card .card-sub{font-size:13.5px;margin-top:4px}
+        .main-btn{min-height:64px;font-size:22px}
+        .btn{min-height:50px}
+        .controls{margin:14px -14px -14px;padding:10px 14px calc(12px + var(--bottom-pad))}
       }
 
       /* ---------- Alerts panel ---------- */
@@ -173,22 +193,22 @@
           <div class="bar"><i id="segBar"></i></div>
           <div class="bar session"><i id="sessionBar"></i></div>
 
-          <div class="nets">
-            <div class="net a" id="netA">
-              <div class="net-name">Net A</div>
-              <div class="net-sub">Bowlers</div>
-              <div class="batter" id="batterA">Everyone</div>
+          <div class="cards" aria-label="Who is batting now and who pads up next">
+            <div class="card a" id="cardA">
+              <div class="card-name">Net A — Bowlers</div>
+              <div class="batter" id="batterA">Jiya</div>
+              <div class="card-sub" id="subA">First in · 5:15 PM</div>
             </div>
-            <div class="net b" id="netB">
-              <div class="net-name">Net B</div>
-              <div class="net-sub">Bowling machine</div>
+            <div class="card b" id="cardB">
+              <div class="card-name">Net B — Machine</div>
               <div class="batter empty" id="batterB">—</div>
+              <div class="card-sub" id="subB">Empty for the first slot</div>
             </div>
-          </div>
-
-          <div class="nextup" id="nextUp">
-            <span class="tag" id="nextTag">First in</span>
-            <span id="nextText"><b>Jiya</b> → Net A</span>
+            <div class="card next" id="cardNext">
+              <div class="card-name">Next — Pad Up</div>
+              <div class="batter" id="batterNext">Shreya P</div>
+              <div class="card-sub" id="subNext">Next into Net A</div>
+            </div>
           </div>
 
           <div class="alert-banner" id="banner" role="alert" aria-live="assertive"></div>
@@ -296,6 +316,12 @@
           if (SEGMENTS[j].type === "slot") return SEGMENTS[j];
         return null;
       }
+      function nextSlotIndexAfter(i){
+        for (var j = i + 1; j < SEGMENTS.length; j++)
+          if (SEGMENTS[j].type === "slot") return j;
+        return -1;
+      }
+      function segStartClock(s){ return fmtClock(START_MIN + s.offset / 60); }
 
       /* ---------------- State ---------------- */
       var PRE = { type:"pre", dur:1800, label:"Warm-up starts in" };
@@ -667,44 +693,116 @@
         cd:document.getElementById("countdown"), sub:document.getElementById("countdownSub"),
         segBar:document.getElementById("segBar"), sessionBar:document.getElementById("sessionBar"),
         batterA:document.getElementById("batterA"), batterB:document.getElementById("batterB"),
-        netA:document.getElementById("netA"), netB:document.getElementById("netB"),
-        nextUp:document.getElementById("nextUp"), nextTag:document.getElementById("nextTag"),
-        nextText:document.getElementById("nextText"), sched:document.getElementById("sched")
+        batterNext:document.getElementById("batterNext"),
+        subA:document.getElementById("subA"), subB:document.getElementById("subB"),
+        subNext:document.getElementById("subNext"),
+        cardA:document.getElementById("cardA"), cardB:document.getElementById("cardB"),
+        cardNext:document.getElementById("cardNext"), sched:document.getElementById("sched")
       };
       function segTitle(s){
         if (s.type === "slot") return "Slot " + s.slotNo + " of " + slotCount;
         if (s.type === "chg") return "Changeover";
         return s.label;
       }
-      function displayBatters(){
-        var s = seg();
-        if (s.type === "slot") return [s.a, s.b, false];
-        if (s.type === "chg") { var n = SEGMENTS[state.idx + 1]; return [n.a, n.b, true]; }
-        if (s.type === "warm") return ["Everyone", "—", false];
-        if (s.type === "break") return ["Rest", "Rest", true];
-        if (s.type === "cool") return ["Everyone", "—", false];
-        return ["Jiya", "—", true]; // pre
-      }
-      function nextUpCopy(){
+      /* The three batter cards. Every state names who is in Net A, who is
+         in Net B, and who pads up next for Net A — before the start and
+         during warm-up / break / changeover they preview who is coming in,
+         with the sub-line saying so. */
+      function cardInfo(){
         var s = seg(), i = state.idx, remSec = remainingMs() / 1000;
-        var p = (state.mode === "running" || state.mode === "paused") ? padUpInfo(i) : null;
-        if (p && remSec <= 180 && s.type !== "break" && s.type !== "pre")
-          return { tag:"Pad up now", html:"<b>" + p.name + "</b> — pads on, ready for Net A" + (p.viaBreak ? " after the break" : ""), pad:true };
-        if (state.mode === "done") return { tag:"Done", html:"Buffer to <b>8:00 PM</b> — pack up, ride the wave" };
-        if (s.type === "pre") return { tag:"First in", html:"<b>Jiya</b> → Net A after warm-up" };
-        if (s.type === "warm") return { tag:"First in", html:"<b>Jiya</b> → Net A · pad-up buzz at 5:12" };
-        if (s.type === "break") return { tag:"After the break", html:"<b>Nithya</b> → Net A · <b>Ira</b> → Net B" };
-        if (s.type === "cool") return { tag:"After cool-down", html:"Buffer to <b>8:00 PM</b>" };
-        if (s.type === "chg") {
-          var n = SEGMENTS[i + 1];
-          return { tag:"Coming in", html:"<b>" + pairText(n).replace(/ to /g, "</b> → ").replace(/, /g, " · <b>") + "</b>" };
+        var live = state.mode === "running" || state.mode === "paused";
+        var padWindow = live && remSec <= 180;
+        var out = { a:["—",""], b:["—",""], next:["—",""],
+                    padA:false, padB:false, padNext:false };
+
+        if (state.mode === "done") {
+          out.a = ["—", "Batting finished"];
+          out.b = ["—", "Batting finished"];
+          out.next = ["—", "Buffer to 8:00 PM — pack up"];
+          return out;
         }
-        var next = SEGMENTS[i + 1];
-        if (!next) return { tag:"Next", html:"Cool-down" };
-        if (next.type === "break") return { tag:"Next", html:"<b>Break</b> 6:20–6:30 · Nithya & Ira pad up during it" };
-        if (next.type === "cool") return { tag:"Next", html:"<b>Cool-down</b> 7:35–7:50" };
-        var incoming = SEGMENTS[i + 2];
-        return { tag:"Next up", html:"<b>" + incoming.a + "</b> → Net A · <b>" + incoming.b + "</b> → Net B" };
+
+        /* Before start / pre-session / warm-up: preview the first slot. */
+        if (state.mode === "idle" || s.type === "pre" || s.type === "warm") {
+          var firstIdx = nextSlotIndexAfter(-1);
+          var first = SEGMENTS[firstIdx];
+          var second = nextSlotAfter(firstIdx);
+          out.a = [first.a, s.type === "warm" && live
+            ? (padWindow ? "Pad up now — bats first at " + segStartClock(first)
+                         : "Bats first at " + segStartClock(first))
+            : "First in after warm-up · " + segStartClock(first)];
+          out.b = [first.b, first.b === "—" ? "Empty for the first slot" : "First on the machine"];
+          out.next = [second.a, "Next into Net A after " + first.a];
+          out.padA = s.type === "warm" && padWindow;
+          return out;
+        }
+
+        if (s.type === "break") {
+          var resumeIdx = nextSlotIndexAfter(i);
+          var resume = SEGMENTS[resumeIdx];
+          var afterResume = nextSlotAfter(resumeIdx);
+          var beforeBreak = SEGMENTS[i - 1];
+          out.a = [resume.a, padWindow
+            ? "Pad up now — resumes at " + segStartClock(resume)
+            : "Resumes after the break · " + segStartClock(resume)];
+          out.b = [resume.b, resume.b === beforeBreak.a
+            ? "Moves Net A \u2192 Net B after the break"
+            : "Resumes on the machine after the break"];
+          out.next = [afterResume.a, "Next into Net A after " + resume.a];
+          out.padA = out.padB = padWindow;
+          return out;
+        }
+
+        if (s.type === "cool") {
+          out.a = ["—", "Batting finished"];
+          out.b = ["—", "Batting finished"];
+          out.next = ["—", "Cool-down, then buffer to 8:00 PM"];
+          return out;
+        }
+
+        if (s.type === "chg") {
+          var incoming = SEGMENTS[i + 1];
+          var prev = SEGMENTS[i - 1];
+          var following = nextSlotAfter(i + 1);
+          out.a = [incoming.a, incoming.a === "—"
+            ? "Empty — final slot is on the machine"
+            : "Coming in now"];
+          out.b = [incoming.b, incoming.b === "—" ? "Empty this slot"
+            : (prev && incoming.b === prev.a ? "Moving Net A \u2192 Net B now" : "Coming in now")];
+          if (following && following.a !== "—")
+            out.next = [following.a, "Next into Net A after " + incoming.a];
+          else if (following)
+            out.next = ["—", following.b + " finishes on the machine — no one else to pad up"];
+          else
+            out.next = ["—", "Cool-down after this slot"];
+          return out;
+        }
+
+        /* A batting slot. */
+        out.a = [s.a, s.a === "—" ? "Empty — final slot is on the machine"
+                                  : "Batting now against the bowlers"];
+        out.b = [s.b, s.b === "—" ? "Empty this slot" : "Batting now on the machine"];
+        var nextSeg = SEGMENTS[i + 1];
+        if (nextSeg && nextSeg.type === "break") {
+          var resumeAfterBreak = nextSlotAfter(i + 1);
+          out.next = [resumeAfterBreak.a, padWindow
+            ? "Pad up during the break — into Net A at " + segStartClock(resumeAfterBreak)
+            : "Into Net A after the break · " + segStartClock(resumeAfterBreak)];
+          out.padNext = padWindow;
+        } else if (!nextSeg || nextSeg.type === "cool") {
+          out.next = ["—", "Cool-down next — batting finished after this slot"];
+        } else {
+          var nextIn = SEGMENTS[i + 2];
+          if (nextIn.a !== "—") {
+            out.next = [nextIn.a, padWindow
+              ? "Pad up now — ready for Net A"
+              : "Next into Net A · pad up with 3 min left"];
+            out.padNext = padWindow;
+          } else {
+            out.next = ["—", nextIn.b + " finishes on the machine — no one else to pad up"];
+          }
+        }
+        return out;
       }
       var lastRenderedIdx = null;
       function render(){
@@ -716,7 +814,7 @@
           (state.mode === "running" && remSec <= 60 && s.dur > 60 ? " urgent" :
            state.mode === "running" && remSec <= 180 && s.dur > 180 ? " warn" : "");
         els.sub.textContent =
-          state.mode === "idle" ? "Ready when you are — arrive 4:45, warm-up 5:00" :
+          state.mode === "idle" ? "Ready — arrive 4:45, warm-up 5:00" :
           state.mode === "paused" ? "Paused — tap Resume when the nets are ready" :
           state.mode === "done" ? "Cool-down done · buffer to 8:00 PM" :
           s.type === "chg" ? "Swap nets — next pair get set" :
@@ -727,17 +825,19 @@
         var elapsedTotal = state.idx < 0 ? 0 : s.offset + (s.dur - remSec);
         els.sessionBar.style.width = Math.min(100, elapsedTotal / TOTAL_SEC * 100) + "%";
 
-        var b = displayBatters();
-        els.batterA.textContent = b[0]; els.batterB.textContent = b[1];
-        els.batterA.className = "batter" + (b[0] === "—" ? " empty" : "");
-        els.batterB.className = "batter" + (b[1] === "—" ? " empty" : "");
-        els.netA.className = "net a" + (b[2] ? " dim" : "");
-        els.netB.className = "net b" + (b[2] ? " dim" : "");
-
-        var nu = nextUpCopy();
-        els.nextTag.textContent = nu.tag;
-        els.nextText.innerHTML = nu.html;
-        els.nextUp.className = "nextup" + (nu.pad ? " padup" : "");
+        var c = cardInfo();
+        els.batterA.textContent = c.a[0];
+        els.batterB.textContent = c.b[0];
+        els.batterNext.textContent = c.next[0];
+        els.subA.textContent = c.a[1];
+        els.subB.textContent = c.b[1];
+        els.subNext.textContent = c.next[1];
+        els.batterA.className = "batter" + (c.a[0] === "—" ? " empty" : "");
+        els.batterB.className = "batter" + (c.b[0] === "—" ? " empty" : "");
+        els.batterNext.className = "batter" + (c.next[0] === "—" ? " empty" : "");
+        els.cardA.className = "card a" + (c.padA ? " padup" : "");
+        els.cardB.className = "card b" + (c.padB ? " padup" : "");
+        els.cardNext.className = "card next" + (c.padNext ? " padup" : "");
 
         mainBtn.innerHTML =
           state.mode === "idle" ? "▶&ensp;Start Session" :
