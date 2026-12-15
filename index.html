@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Net Planner</title>
+    <style>
+      :root{
+        --navy:#0A2A40; --navy2:#0E3A57; --navy3:#123F5E;
+        --teal:#00606E; --aqua:#008C96; --aqua-bright:#2EC4CE;
+        --orange:#D0622A; --orange-bright:#F07B3F;
+        --cream:#F3EAD6; --cream-dim:#C9D4D6; --gold:#EEBA40;
+        --line:rgba(243,234,214,.16);
+        --bottom-pad:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      }
+      *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+      html{scroll-behavior:smooth}
+      body{
+        margin:0;background:var(--navy);color:var(--cream);
+        font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+        padding-bottom:var(--bottom-pad);
+      }
+      button{font:inherit;cursor:pointer}
+      button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+      .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 40px}
+      header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:14px}
+      header h1{margin:0;font-size:30px;font-weight:900;letter-spacing:.01em}
+      header h1 .accent{color:var(--aqua-bright)}
+      header .meta{color:var(--cream-dim);font-size:15px;font-weight:600}
+      header .meta b{color:var(--gold);font-weight:800}
+
+      .layout{display:grid;grid-template-columns:1fr;gap:18px}
+      @media(min-width:900px){
+        .layout{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
+        .stage{position:sticky;top:16px}
+      }
+
+      /* ---------- Stage ---------- */
+      .stage{background:linear-gradient(180deg,var(--navy3),var(--navy2));border:1px solid var(--line);
+        border-radius:20px;padding:20px 18px 18px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+      .seg-label{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+      .seg-label .what{font-size:17px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:var(--aqua-bright)}
+      .seg-label .when{font-size:15px;font-weight:700;color:var(--cream-dim);font-variant-numeric:tabular-nums}
+      .countdown{
+        font-size:clamp(88px,26vw,168px);line-height:1.02;font-weight:900;text-align:center;
+        font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin:6px 0 2px;
+      }
+      .countdown.warn{color:var(--gold)}
+      .countdown.urgent{color:var(--orange-bright)}
+      .countdown-sub{text-align:center;color:var(--cream-dim);font-size:15px;font-weight:600;min-height:20px}
+      .bar{height:10px;border-radius:99px;background:rgba(243,234,214,.14);overflow:hidden;margin:14px 0 6px}
+      .bar>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--aqua),var(--aqua-bright));border-radius:99px;transition:width .25s linear}
+      .bar.session{height:5px;margin:0 0 16px}
+      .bar.session>i{background:var(--gold)}
+
+      .nets{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .net{border-radius:16px;padding:14px 14px 16px;background:rgba(10,42,64,.55);border:1px solid var(--line);min-height:118px}
+      .net .net-name{font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+      .net.a .net-name{color:var(--orange-bright)}
+      .net.b .net-name{color:var(--aqua-bright)}
+      .net .net-sub{font-size:13px;color:var(--cream-dim);font-weight:600;margin-top:1px}
+      .net .batter{font-size:clamp(23px,6.4vw,40px);font-weight:900;line-height:1.1;margin-top:8px;overflow-wrap:anywhere}
+      .net .batter.empty{color:rgba(243,234,214,.35)}
+      .net.dim .batter{color:var(--cream-dim)}
+
+      .nextup{margin-top:12px;border-radius:14px;padding:13px 15px;background:rgba(0,96,110,.35);
+        border:1px solid rgba(46,196,206,.35);font-size:17px;font-weight:700;line-height:1.35}
+      .nextup .tag{display:block;font-size:12px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--aqua-bright);margin-bottom:2px}
+      .nextup.padup{background:rgba(238,186,64,.16);border-color:var(--gold)}
+      .nextup.padup .tag{color:var(--gold)}
+      .nextup b{color:#fff}
+
+      .alert-banner{display:none;margin-top:12px;border-radius:14px;padding:14px 15px;
+        font-size:19px;font-weight:900;line-height:1.3;text-align:center}
+      .alert-banner.show{display:block}
+      .alert-banner.padup{background:var(--gold);color:#3A2A05}
+      .alert-banner.lastmin{background:var(--orange);color:#FFF3E8}
+      .alert-banner.change{background:var(--aqua);color:#EAFBFC}
+      .alert-banner.info{background:rgba(243,234,214,.14);color:var(--cream);border:1px solid var(--line)}
+      @keyframes flashpop{0%{transform:scale(1)}30%{transform:scale(1.025)}100%{transform:scale(1)}}
+      .alert-banner.pop{animation:flashpop .45s ease}
+      @media(prefers-reduced-motion:reduce){.alert-banner.pop{animation:none}html{scroll-behavior:auto}}
+
+      /* ---------- Controls ---------- */
+      .controls{margin-top:16px}
+      .main-btn{width:100%;min-height:72px;border:0;border-radius:16px;background:var(--orange);
+        color:#FFF6EC;font-size:24px;font-weight:900;letter-spacing:.01em;
+        box-shadow:0 10px 24px rgba(208,98,42,.35)}
+      .main-btn:active{transform:translateY(1px)}
+      .main-btn.running{background:var(--teal);box-shadow:0 10px 24px rgba(0,96,110,.4)}
+      .row-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+      .row-btns.two{grid-template-columns:1.4fr 1fr}
+      .btn{min-height:56px;border-radius:14px;border:1px solid var(--line);
+        background:rgba(243,234,214,.07);color:var(--cream);font-size:16px;font-weight:800;padding:8px 6px}
+      .btn:active{background:rgba(243,234,214,.16)}
+      .btn:disabled{opacity:.4;cursor:default}
+      .hint{color:var(--cream-dim);font-size:14px;line-height:1.45;margin:12px 2px 0}
+      .hint b{color:var(--cream)}
+
+      @media(max-width:899px){
+        .controls{position:sticky;bottom:0;z-index:5;margin:16px -18px -18px;
+          padding:12px 18px calc(14px + var(--bottom-pad));
+          background:linear-gradient(180deg,rgba(14,58,87,0),var(--navy2) 26%);
+          border-radius:0 0 20px 20px}
+      }
+
+      /* ---------- Alerts panel ---------- */
+      .panel{background:var(--navy2);border:1px solid var(--line);border-radius:20px;padding:18px}
+      .panel h2{margin:0 0 4px;font-size:19px;font-weight:900}
+      .panel .sub{color:var(--cream-dim);font-size:14px;line-height:1.45;margin:0 0 14px}
+      .toggles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;
+        background:rgba(10,42,64,.55);border:1px solid var(--line);border-radius:14px;
+        padding:12px 14px;min-height:60px;cursor:pointer;font-weight:800;font-size:16px}
+      .toggle input{appearance:none;width:52px;height:32px;border-radius:99px;flex:none;margin:0;
+        background:rgba(243,234,214,.22);position:relative;cursor:pointer;transition:background .15s}
+      .toggle input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;
+        border-radius:50%;background:var(--cream);transition:left .15s}
+      .toggle input:checked{background:var(--aqua)}
+      .toggle input:checked::after{left:23px}
+      .test-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+      .test-btn{min-height:64px;border-radius:14px;border:1px solid var(--line);padding:8px 4px;
+        background:rgba(243,234,214,.07);color:var(--cream);font-weight:800;font-size:15px;line-height:1.25}
+      .test-btn small{display:block;font-weight:600;color:var(--cream-dim);font-size:12.5px;margin-top:2px}
+      .test-btn.t3{border-color:rgba(238,186,64,.6)} .test-btn.t1{border-color:rgba(240,123,63,.65)}
+      .test-btn.tend{border-color:rgba(46,196,206,.6)}
+      .legend{margin:14px 0 0;padding:0;list-style:none;color:var(--cream-dim);font-size:14.5px;line-height:1.55}
+      .legend b{color:var(--cream)}
+      .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+
+      /* ---------- Schedule ---------- */
+      .sched-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 2px 10px}
+      .sched-head h2{margin:0;font-size:19px;font-weight:900}
+      .sched-head span{color:var(--cream-dim);font-size:13.5px;font-weight:600;text-align:right}
+      .sched{display:flex;flex-direction:column;gap:6px}
+      .srow{display:grid;grid-template-columns:104px 1fr 1fr;gap:8px;align-items:center;width:100%;
+        text-align:left;border:1px solid transparent;border-radius:12px;padding:11px 12px;min-height:52px;
+        background:rgba(243,234,214,.05);color:var(--cream);font-size:16px}
+      .srow .time{font-weight:800;color:var(--cream-dim);font-variant-numeric:tabular-nums;font-size:14.5px;line-height:1.3}
+      .srow .who{font-weight:800;overflow-wrap:anywhere}
+      .srow .who small{display:block;font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+      .srow .who.a small{color:var(--orange-bright)} .srow .who.b small{color:var(--aqua-bright)}
+      .srow .who.empty{color:rgba(243,234,214,.35)}
+      .srow.block{grid-template-columns:104px 1fr;background:rgba(0,96,110,.28)}
+      .srow.block .what{font-weight:900;letter-spacing:.12em;text-transform:uppercase;font-size:15px;color:var(--aqua-bright)}
+      .srow.block.break{background:rgba(238,186,64,.13)} .srow.block.break .what{color:var(--gold)}
+      .srow.chg{min-height:40px;padding:7px 12px;background:transparent}
+      .srow.chg .what{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--cream-dim)}
+      .srow.past{opacity:.42}
+      .srow.now{border-color:var(--gold);background:rgba(238,186,64,.15);box-shadow:0 0 0 1px var(--gold) inset}
+      .srow.now .time{color:var(--gold)}
+      .foot{color:var(--cream-dim);font-size:13.5px;line-height:1.5;margin:16px 2px 0}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Net <span class="accent">Planner</span></h1>
+        <div class="meta">Sun Dec 20 · <b>5:00–8:00 PM</b> · Cricket Pickleball, Mountain View</div>
+      </header>
+
+      <div class="layout">
+        <section class="stage" aria-label="Session timer">
+          <div class="seg-label">
+            <span class="what" id="segWhat">Warm-up</span>
+            <span class="when" id="segWhen">5:00–5:15 PM</span>
+          </div>
+          <div class="countdown" id="countdown">15:00</div>
+          <div class="countdown-sub" id="countdownSub">Ready when you are</div>
+          <div class="bar"><i id="segBar"></i></div>
+          <div class="bar session"><i id="sessionBar"></i></div>
+
+          <div class="nets">
+            <div class="net a" id="netA">
+              <div class="net-name">Net A</div>
+              <div class="net-sub">Bowlers</div>
+              <div class="batter" id="batterA">Everyone</div>
+            </div>
+            <div class="net b" id="netB">
+              <div class="net-name">Net B</div>
+              <div class="net-sub">Bowling machine</div>
+              <div class="batter empty" id="batterB">—</div>
+            </div>
+          </div>
+
+          <div class="nextup" id="nextUp">
+            <span class="tag" id="nextTag">First in</span>
+            <span id="nextText"><b>Jiya</b> → Net A</span>
+          </div>
+
+          <div class="alert-banner" id="banner" role="alert" aria-live="assertive"></div>
+
+          <div class="controls">
+            <button class="main-btn" id="mainBtn" type="button">▶&ensp;Start Session</button>
+            <div class="row-btns">
+              <button class="btn" id="backBtn" type="button">‹&ensp;Back</button>
+              <button class="btn" id="skipBtn" type="button">Skip&ensp;›</button>
+              <button class="btn" id="resetBtn" type="button">Reset</button>
+            </div>
+            <div class="row-btns two">
+              <button class="btn" id="syncBtn" type="button">Sync to 5:00 PM clock</button>
+              <button class="btn" id="testBtn" type="button">Test buzz</button>
+            </div>
+          </div>
+          <p class="hint"><b>Starting late?</b> Tap <b>Sync</b> and it jumps to wherever the 5:00 PM run sheet should be right now — or tap any row in the schedule to start from there. Keep this screen open and the ringer on; the screen stays awake while the session runs.</p>
+        </section>
+
+        <div>
+          <section class="panel" aria-label="Alerts">
+            <h2>Alerts</h2>
+            <p class="sub">Three warnings before every change, so nobody is caught unpadded. iPhones can't vibrate from a web page, so beeps, voice and the on-screen flash do the work there — on Android it buzzes too.</p>
+            <div class="toggles">
+              <label class="toggle">Beeps <input type="checkbox" id="soundToggle" checked /></label>
+              <label class="toggle">Voice <input type="checkbox" id="voiceToggle" checked /></label>
+            </div>
+            <div class="test-row">
+              <button class="test-btn t3" type="button" data-test="padup">3 minutes<small>two short · pad up</small></button>
+              <button class="test-btn t1" type="button" data-test="lastmin">1 minute<small>three short · last over</small></button>
+              <button class="test-btn tend" type="button" data-test="change">Changeover<small>one long · swap nets</small></button>
+            </div>
+            <ul class="legend">
+              <li><span class="dot" style="background:var(--gold)"></span><b>3 min left</b> — two short buzzes. Next girl pads up.</li>
+              <li><span class="dot" style="background:var(--orange-bright)"></span><b>1 min left</b> — three short buzzes. Last-minute warning to the batters.</li>
+              <li><span class="dot" style="background:var(--aqua-bright)"></span><b>Slot over</b> — one long buzz. Changeover, 1 minute to swap.</li>
+            </ul>
+          </section>
+
+          <section style="margin-top:18px" aria-label="Run sheet">
+            <div class="sched-head">
+              <h2>Run sheet</h2>
+              <span>Tap a row to start from there</span>
+            </div>
+            <div class="sched" id="sched"></div>
+            <p class="foot">Conveyor format: 10 minutes against the bowlers in Net A, then 10 against the machine in Net B. Buffer to 8:00 PM after cool-down. If the page refreshes mid-session, the timer picks up where it left off.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* ---------------- Run sheet: Sun Dec 20, 5:00 PM start ---------------- */
+      var START_MIN = 17 * 60; // 5:00 PM in minutes from midnight
+      var SEGMENTS = [
+        { type:"warm",  dur:900, label:"Warm-up" },
+        { type:"slot",  dur:600, a:"Jiya",     b:"—" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Shreya P", b:"Jiya" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Anika S",  b:"Shreya P" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Anika V",  b:"Anika S" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Myesha",   b:"Anika V" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Ira",      b:"Myesha" },
+        { type:"break", dur:600, label:"Break" },
+        { type:"slot",  dur:600, a:"Nithya",   b:"Ira" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Anaya",    b:"Nithya" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Arohi",    b:"Anaya" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Nivvi",    b:"Arohi" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"Himali",   b:"Nivvi" },
+        { type:"chg",   dur:60 },
+        { type:"slot",  dur:600, a:"—",        b:"Himali" },
+        { type:"cool",  dur:900, label:"Cool-down" }
+      ];
+      var TOTAL_SEC = 0, slotCount = 0;
+      SEGMENTS.forEach(function(s){
+        s.offset = TOTAL_SEC; TOTAL_SEC += s.dur;
+        if (s.type === "slot") { slotCount++; s.slotNo = slotCount; }
+      });
+
+      function fmtClock(totalMin){
+        var h = Math.floor(totalMin / 60), m = totalMin % 60;
+        var ap = h >= 12 ? "PM" : "AM"; var h12 = h % 12; if (h12 === 0) h12 = 12;
+        return h12 + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+      }
+      function segWindow(s){
+        var a = START_MIN + s.offset / 60, b = a + s.dur / 60;
+        return fmtClock(a).replace(/ [AP]M$/, "") + "–" + fmtClock(b);
+      }
+      function fmtDur(sec){
+        sec = Math.max(0, Math.ceil(sec));
+        var m = Math.floor(sec / 60), s = sec % 60;
+        return m + ":" + (s < 10 ? "0" : "") + s;
+      }
+      function nextSlotAfter(i){
+        for (var j = i + 1; j < SEGMENTS.length; j++)
+          if (SEGMENTS[j].type === "slot") return SEGMENTS[j];
+        return null;
+      }
+
+      /* ---------------- State ---------------- */
+      var PRE = { type:"pre", dur:1800, label:"Warm-up starts in" };
+      var state = {
+        mode:"idle",            // idle | running | paused | done
+        idx:0,                  // segment index, -1 = pre-session countdown
+        endsAt:0,               // epoch ms when current segment ends (running)
+        remainingMs:SEGMENTS[0].dur * 1000,
+        fired:{},               // alert keys fired for current segment
+        sound:true, voice:true
+      };
+      var STORE_KEY = "net-planner-v1";
+
+      function seg(){ return state.idx < 0 ? PRE : SEGMENTS[state.idx]; }
+      function remainingMs(){
+        if (state.mode === "running") return state.endsAt - Date.now();
+        return state.remainingMs;
+      }
+      function save(){
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify({
+            mode:state.mode, idx:state.idx, endsAt:state.endsAt,
+            remainingMs:remainingMs(), fired:state.fired,
+            sound:state.sound, voice:state.voice, savedAt:Date.now()
+          }));
+        } catch(e){}
+      }
+      function restore(){
+        try {
+          var raw = localStorage.getItem(STORE_KEY);
+          if (!raw) return;
+          var s = JSON.parse(raw);
+          if (Date.now() - s.savedAt > 12 * 3600 * 1000) return;
+          state.sound = s.sound !== false; state.voice = s.voice !== false;
+          if (s.mode === "running" || s.mode === "paused") {
+            state.mode = s.mode; state.idx = s.idx; state.endsAt = s.endsAt;
+            state.remainingMs = s.remainingMs; state.fired = s.fired || {};
+          }
+        } catch(e){}
+      }
+
+      /* ---------------- Audio / voice / vibration ---------------- */
+      var audioCtx = null;
+      function unlockAudio(){
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        } catch(e){}
+      }
+      function beep(freq, startIn, durMs, vol){
+        if (!state.sound || !audioCtx) return;
+        try {
+          var t = audioCtx.currentTime + startIn;
+          var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = "sine"; osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(vol || 0.5, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + durMs / 1000);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + durMs / 1000 + 0.05);
+        } catch(e){}
+      }
+      var PATTERNS = {
+        padup:  { vib:[220,140,220],            beeps:[[880,0,200],[880,0.36,200]] },
+        lastmin:{ vib:[220,120,220,120,220],    beeps:[[990,0,200],[990,0.34,200],[990,0.68,200]] },
+        change: { vib:[950],                    beeps:[[620,0,950]] },
+        go:     { vib:[280],                    beeps:[[760,0,300]] }
+      };
+      function playPattern(name){
+        var p = PATTERNS[name]; if (!p) return;
+        unlockAudio();
+        p.beeps.forEach(function(b){ beep(b[0], b[1], b[2]); });
+        try { if (navigator.vibrate) navigator.vibrate(p.vib); } catch(e){}
+      }
+      function speak(text){
+        if (!state.voice || !("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.rate = 1.02; u.volume = 1;
+          window.speechSynthesis.speak(u);
+        } catch(e){}
+      }
+
+      /* ---------------- Wake lock ---------------- */
+      var wakeLock = null;
+      function requestWake(){
+        try {
+          if ("wakeLock" in navigator && state.mode === "running")
+            navigator.wakeLock.request("screen").then(function(w){ wakeLock = w; }).catch(function(){});
+        } catch(e){}
+      }
+      function releaseWake(){
+        try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch(e){}
+      }
+      document.addEventListener("visibilitychange", function(){
+        if (!document.hidden && state.mode === "running") { requestWake(); unlockAudio(); tick(); }
+      });
+
+      /* ---------------- Alert copy ---------------- */
+      function padUpInfo(i){
+        var s = i < 0 ? null : SEGMENTS[i];
+        var nxt = i < 0 ? SEGMENTS[1] : nextSlotAfter(i);
+        if (!nxt || nxt.a === "—") return null;
+        var viaBreak = s && SEGMENTS[i + 1] && SEGMENTS[i + 1].type === "break";
+        return { name:nxt.a, viaBreak:!!viaBreak };
+      }
+      function alertCopy(kind, i){
+        var s = i < 0 ? PRE : SEGMENTS[i];
+        var next = SEGMENTS[i + 1] || null;
+        if (kind === "padup") {
+          var p = padUpInfo(i);
+          if (s.type === "cool") return { banner:"3 minutes — nearly done", voice:"Three minutes. Nearly done." };
+          if (!p) return { banner:"3 minutes — last slot", voice:"Three minutes. Last slot." };
+          if (p.viaBreak) return {
+            banner:"3 minutes — break next. " + p.name + ", pad up during the break",
+            voice:"Three minutes. Break next. " + p.name + ", pad up during the break." };
+          return { banner:"3 minutes — " + p.name + ", pad up",
+                   voice:"Three minutes. " + p.name + ", pad up." };
+        }
+        if (kind === "lastmin") {
+          if (s.type === "slot") {
+            var who = [s.a, s.b].filter(function(x){ return x !== "—"; }).join(" and ");
+            return { banner:"1 minute left, " + who, voice:"One minute left, " + who + "." };
+          }
+          if (s.type === "pre") return { banner:"1 minute — warm-up about to start", voice:"One minute. Warm-up is about to start." };
+          return { banner:"1 minute left — " + (s.label || "this slot").toLowerCase() + " ending",
+                   voice:"One minute left." };
+        }
+        /* end of segment */
+        if (s.type === "pre") return { banner:"Warm-up — 15 minutes, everyone in", voice:"Warm-up. Fifteen minutes, everyone in." };
+        if (s.type === "chg") {
+          var ns = next;
+          return { banner:"Go — " + pairText(ns), voice:"Go. " + pairText(ns) + "." };
+        }
+        if (!next) return { banner:"Session complete — great work, everyone", voice:"Session complete. Great work, everyone." };
+        if (next.type === "break") {
+          var after = nextSlotAfter(i);
+          var names = after ? [after.a, after.b].filter(function(x){ return x !== "—"; }).join(" and ") : "";
+          return { banner:"Break — 10 minutes. " + names + ", pad up during the break",
+                   voice:"Break. Ten minutes. " + names + ", pad up during the break." };
+        }
+        if (next.type === "cool") return { banner:"Batting done — cool-down, 15 minutes", voice:"Batting done. Cool-down, fifteen minutes." };
+        if (next.type === "chg") {
+          var incoming = SEGMENTS[i + 2];
+          return { banner:"Changeover — " + pairText(incoming), voice:"Changeover. " + pairText(incoming) + "." };
+        }
+        if (next.type === "slot") {
+          var lead = s.type === "warm" ? "Warm-up done" : "Back on";
+          return { banner:lead + " — " + pairText(next), voice:lead + ". " + pairText(next) + "." };
+        }
+        return { banner:"Changeover", voice:"Changeover." };
+      }
+      function pairText(slot){
+        if (!slot) return "";
+        var parts = [];
+        if (slot.a !== "—") parts.push(slot.a + " to Net A");
+        if (slot.b !== "—") parts.push(slot.b + " to Net B");
+        return parts.join(", ");
+      }
+
+      /* ---------------- Banner ---------------- */
+      var bannerEl = document.getElementById("banner");
+      var bannerTimer = null;
+      function showBanner(text, kind, sticky){
+        bannerEl.textContent = text;
+        bannerEl.className = "alert-banner show pop " + kind;
+        if (bannerTimer) clearTimeout(bannerTimer);
+        if (!sticky) bannerTimer = setTimeout(function(){
+          bannerEl.className = "alert-banner";
+        }, 45000);
+      }
+      function fireAlert(kind){
+        var copy = alertCopy(kind, state.idx);
+        var pattern = kind === "end"
+          ? (seg().type === "chg" ? "go" : "change")
+          : kind;
+        playPattern(pattern);
+        speak(copy.voice);
+        showBanner(copy.banner, kind === "padup" ? "padup" : kind === "lastmin" ? "lastmin" : "change");
+      }
+
+      /* ---------------- Engine ---------------- */
+      function enterSegment(i, keepRunning, remainingOverrideMs, announce){
+        state.idx = i;
+        state.fired = {};
+        var durMs = (i < 0 ? PRE.dur : SEGMENTS[i].dur) * 1000;
+        state.remainingMs = remainingOverrideMs != null ? remainingOverrideMs : durMs;
+        if (keepRunning) {
+          state.mode = "running";
+          state.endsAt = Date.now() + state.remainingMs;
+          requestWake();
+        }
+        /* Landing mid-segment (sync / restore): mark passed warnings as fired,
+           but still give the most urgent one right away if it matters. */
+        var remSec = state.remainingMs / 1000, d = seg().dur;
+        if (announce && state.mode === "running" && remainingOverrideMs != null) {
+          if (remSec <= 60 && d > 60) { state.fired.padup = state.fired.lastmin = true; fireAlert("lastmin"); }
+          else if (remSec <= 180 && d > 180) { state.fired.padup = true; fireAlert("padup"); }
+        } else {
+          if (remSec <= 180) state.fired.padup = true;
+          if (remSec <= 60) state.fired.lastmin = true;
+        }
+        save(); render();
+      }
+      function advance(){
+        /* Segment ended. Fast-forward through any segments slept through. */
+        var overshoot = -remainingMs();
+        var i = state.idx;
+        while (true) {
+          i++;
+          if (i >= SEGMENTS.length) {
+            state.mode = "done"; state.idx = SEGMENTS.length - 1;
+            state.remainingMs = 0; releaseWake();
+            fireAlertFor(SEGMENTS.length - 1);
+            save(); render(); return;
+          }
+          var durMs = SEGMENTS[i].dur * 1000;
+          if (overshoot < durMs) break;
+          overshoot -= durMs;
+        }
+        var endedIdx = i - 1;
+        state.idx = i; state.fired = {};
+        state.remainingMs = SEGMENTS[i].dur * 1000 - overshoot;
+        state.endsAt = Date.now() + state.remainingMs;
+        var remSec = state.remainingMs / 1000;
+        if (remSec <= 180) state.fired.padup = true;
+        if (remSec <= 60) state.fired.lastmin = true;
+        fireAlertFor(endedIdx);
+        save(); render();
+      }
+      function fireAlertFor(i){
+        var keep = state.idx; state.idx = i; fireAlert("end"); state.idx = keep;
+      }
+      function tick(){
+        if (state.mode !== "running") return;
+        var rem = remainingMs();
+        if (rem <= 0) { advance(); return; }
+        var remSec = rem / 1000, d = seg().dur;
+        if (!state.fired.padup && d > 180 && remSec <= 180) { state.fired.padup = true; fireAlert("padup"); save(); }
+        if (!state.fired.lastmin && d > 60 && remSec <= 60) { state.fired.lastmin = true; fireAlert("lastmin"); save(); }
+        render();
+      }
+      setInterval(tick, 200);
+
+      /* ---------------- Controls ---------------- */
+      var mainBtn = document.getElementById("mainBtn");
+      function startFrom(i, remainingOverrideMs, announce){
+        unlockAudio();
+        enterSegment(i, true, remainingOverrideMs, announce);
+      }
+      mainBtn.addEventListener("click", function(){
+        unlockAudio();
+        if (state.mode === "idle") {
+          startFrom(0);
+          playPattern("go");
+          speak("Session started. Warm-up, fifteen minutes. Jiya pads up first.");
+          showBanner("Session started — warm-up, 15 minutes", "change");
+        } else if (state.mode === "running") {
+          state.remainingMs = remainingMs();
+          state.mode = "paused"; releaseWake();
+          try { if (navigator.vibrate) navigator.vibrate(0); } catch(e){}
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+          save(); render();
+        } else if (state.mode === "paused") {
+          state.mode = "running";
+          state.endsAt = Date.now() + state.remainingMs;
+          requestWake(); save(); render();
+        } else if (state.mode === "done") {
+          startFrom(0);
+          playPattern("go");
+          speak("Session started. Warm-up, fifteen minutes.");
+        }
+      });
+      document.getElementById("skipBtn").addEventListener("click", function(){
+        unlockAudio();
+        bannerEl.className = "alert-banner";
+        if (state.mode === "done") return;
+        var next = state.idx + 1;
+        if (next >= SEGMENTS.length) {
+          state.mode = "done"; state.remainingMs = 0; releaseWake(); save(); render(); return;
+        }
+        enterSegment(next, state.mode === "running" || state.mode === "idle" ? true : false);
+        if (state.mode === "paused") state.mode = "paused";
+        save(); render();
+      });
+      document.getElementById("backBtn").addEventListener("click", function(){
+        unlockAudio();
+        bannerEl.className = "alert-banner";
+        var elapsed = seg().dur * 1000 - remainingMs();
+        var target = (elapsed > 5000 || state.idx <= 0) ? state.idx : state.idx - 1;
+        if (target < 0) target = 0;
+        var wasRunning = state.mode === "running";
+        enterSegment(target, wasRunning);
+        if (state.mode === "done") state.mode = "paused";
+        save(); render();
+      });
+      document.getElementById("resetBtn").addEventListener("click", function(){
+        state.mode = "idle"; state.idx = 0; state.fired = {};
+        state.remainingMs = SEGMENTS[0].dur * 1000;
+        releaseWake();
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        bannerEl.className = "alert-banner";
+        save(); render();
+        window.scrollTo({ top:0, behavior:"smooth" });
+      });
+      document.getElementById("syncBtn").addEventListener("click", function(){
+        unlockAudio();
+        var now = new Date();
+        var mins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+        if (mins < START_MIN - 30 || mins >= START_MIN + 180) {
+          showBanner("Sync works 4:30–8:00 PM on session day. Outside that, tap Start Session to run the sheet manually.", "info");
+          return;
+        }
+        if (mins < START_MIN) {
+          var remMs = (START_MIN - mins) * 60000;
+          PRE.dur = Math.ceil(remMs / 1000);
+          startFrom(-1, remMs, true);
+          showBanner("Synced — warm-up starts at 5:00 PM", "info");
+          speak("Synced. Warm-up starts at five.");
+          return;
+        }
+        var elapsedSec = (mins - START_MIN) * 60;
+        if (elapsedSec >= TOTAL_SEC) {
+          state.mode = "done"; state.idx = SEGMENTS.length - 1; state.remainingMs = 0;
+          releaseWake(); save(); render();
+          showBanner("Synced — the run sheet finished at 7:50 PM. Buffer to 8:00.", "info");
+          return;
+        }
+        for (var i = 0; i < SEGMENTS.length; i++) {
+          var s = SEGMENTS[i];
+          if (elapsedSec < s.offset + s.dur) {
+            startFrom(i, (s.offset + s.dur - elapsedSec) * 1000, true);
+            showBanner("Synced to the 5:00 PM run sheet — " + segTitle(s).toLowerCase() + ", " + fmtDur(remainingMs() / 1000) + " left", "info");
+            return;
+          }
+        }
+      });
+      document.getElementById("testBtn").addEventListener("click", function(){
+        unlockAudio(); playPattern("change");
+        showBanner("Test — that's the changeover buzz (one long). Try the three patterns below too.", "info");
+        speak("Changeover test.");
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-test]"), function(btn){
+        btn.addEventListener("click", function(){
+          unlockAudio();
+          var kind = btn.getAttribute("data-test");
+          playPattern(kind);
+          if (kind === "padup") { showBanner("3 minutes — next girl, pad up (test)", "padup"); speak("Three minutes. Pad up."); }
+          if (kind === "lastmin") { showBanner("1 minute left (test)", "lastmin"); speak("One minute left."); }
+          if (kind === "change") { showBanner("Changeover — swap nets (test)", "change"); speak("Changeover."); }
+        });
+      });
+      var soundToggle = document.getElementById("soundToggle");
+      var voiceToggle = document.getElementById("voiceToggle");
+      soundToggle.addEventListener("change", function(){ state.sound = soundToggle.checked; save(); });
+      voiceToggle.addEventListener("change", function(){
+        state.voice = voiceToggle.checked;
+        if (!state.voice && "speechSynthesis" in window) window.speechSynthesis.cancel();
+        save();
+      });
+
+      /* ---------------- Rendering ---------------- */
+      var els = {
+        what:document.getElementById("segWhat"), when:document.getElementById("segWhen"),
+        cd:document.getElementById("countdown"), sub:document.getElementById("countdownSub"),
+        segBar:document.getElementById("segBar"), sessionBar:document.getElementById("sessionBar"),
+        batterA:document.getElementById("batterA"), batterB:document.getElementById("batterB"),
+        netA:document.getElementById("netA"), netB:document.getElementById("netB"),
+        nextUp:document.getElementById("nextUp"), nextTag:document.getElementById("nextTag"),
+        nextText:document.getElementById("nextText"), sched:document.getElementById("sched")
+      };
+      function segTitle(s){
+        if (s.type === "slot") return "Slot " + s.slotNo + " of " + slotCount;
+        if (s.type === "chg") return "Changeover";
+        return s.label;
+      }
+      function displayBatters(){
+        var s = seg();
+        if (s.type === "slot") return [s.a, s.b, false];
+        if (s.type === "chg") { var n = SEGMENTS[state.idx + 1]; return [n.a, n.b, true]; }
+        if (s.type === "warm") return ["Everyone", "—", false];
+        if (s.type === "break") return ["Rest", "Rest", true];
+        if (s.type === "cool") return ["Everyone", "—", false];
+        return ["Jiya", "—", true]; // pre
+      }
+      function nextUpCopy(){
+        var s = seg(), i = state.idx, remSec = remainingMs() / 1000;
+        var p = (state.mode === "running" || state.mode === "paused") ? padUpInfo(i) : null;
+        if (p && remSec <= 180 && s.type !== "break" && s.type !== "pre")
+          return { tag:"Pad up now", html:"<b>" + p.name + "</b> — pads on, ready for Net A" + (p.viaBreak ? " after the break" : ""), pad:true };
+        if (state.mode === "done") return { tag:"Done", html:"Buffer to <b>8:00 PM</b> — pack up, ride the wave" };
+        if (s.type === "pre") return { tag:"First in", html:"<b>Jiya</b> → Net A after warm-up" };
+        if (s.type === "warm") return { tag:"First in", html:"<b>Jiya</b> → Net A · pad-up buzz at 5:12" };
+        if (s.type === "break") return { tag:"After the break", html:"<b>Nithya</b> → Net A · <b>Ira</b> → Net B" };
+        if (s.type === "cool") return { tag:"After cool-down", html:"Buffer to <b>8:00 PM</b>" };
+        if (s.type === "chg") {
+          var n = SEGMENTS[i + 1];
+          return { tag:"Coming in", html:"<b>" + pairText(n).replace(/ to /g, "</b> → ").replace(/, /g, " · <b>") + "</b>" };
+        }
+        var next = SEGMENTS[i + 1];
+        if (!next) return { tag:"Next", html:"Cool-down" };
+        if (next.type === "break") return { tag:"Next", html:"<b>Break</b> 6:20–6:30 · Nithya & Ira pad up during it" };
+        if (next.type === "cool") return { tag:"Next", html:"<b>Cool-down</b> 7:35–7:50" };
+        var incoming = SEGMENTS[i + 2];
+        return { tag:"Next up", html:"<b>" + incoming.a + "</b> → Net A · <b>" + incoming.b + "</b> → Net B" };
+      }
+      var lastRenderedIdx = null;
+      function render(){
+        var s = seg(), remMs = Math.max(0, remainingMs()), remSec = remMs / 1000;
+        els.what.textContent = state.mode === "done" ? "Session complete" : segTitle(s);
+        els.when.textContent = state.idx < 0 ? "starts 5:00 PM" : segWindow(s);
+        els.cd.textContent = fmtDur(remSec);
+        els.cd.className = "countdown" +
+          (state.mode === "running" && remSec <= 60 && s.dur > 60 ? " urgent" :
+           state.mode === "running" && remSec <= 180 && s.dur > 180 ? " warn" : "");
+        els.sub.textContent =
+          state.mode === "idle" ? "Ready when you are — arrive 4:45, warm-up 5:00" :
+          state.mode === "paused" ? "Paused — tap Resume when the nets are ready" :
+          state.mode === "done" ? "Cool-down done · buffer to 8:00 PM" :
+          s.type === "chg" ? "Swap nets — next pair get set" :
+          s.type === "pre" ? "Until warm-up" :
+          "left in " + segTitle(s).toLowerCase();
+        var segPct = s.dur ? Math.min(100, Math.max(0, (1 - remSec / s.dur) * 100)) : 0;
+        els.segBar.style.width = segPct + "%";
+        var elapsedTotal = state.idx < 0 ? 0 : s.offset + (s.dur - remSec);
+        els.sessionBar.style.width = Math.min(100, elapsedTotal / TOTAL_SEC * 100) + "%";
+
+        var b = displayBatters();
+        els.batterA.textContent = b[0]; els.batterB.textContent = b[1];
+        els.batterA.className = "batter" + (b[0] === "—" ? " empty" : "");
+        els.batterB.className = "batter" + (b[1] === "—" ? " empty" : "");
+        els.netA.className = "net a" + (b[2] ? " dim" : "");
+        els.netB.className = "net b" + (b[2] ? " dim" : "");
+
+        var nu = nextUpCopy();
+        els.nextTag.textContent = nu.tag;
+        els.nextText.innerHTML = nu.html;
+        els.nextUp.className = "nextup" + (nu.pad ? " padup" : "");
+
+        mainBtn.innerHTML =
+          state.mode === "idle" ? "▶&ensp;Start Session" :
+          state.mode === "running" ? "❚❚&ensp;Pause" :
+          state.mode === "paused" ? "▶&ensp;Resume" : "▶&ensp;Start Again";
+        mainBtn.className = "main-btn" + (state.mode === "running" ? " running" : "");
+
+        if (lastRenderedIdx !== state.idx || state.mode === "done") {
+          lastRenderedIdx = state.idx;
+          renderSchedule();
+        }
+      }
+      function renderSchedule(){
+        els.sched.innerHTML = "";
+        SEGMENTS.forEach(function(s, i){
+          var btn = document.createElement("button");
+          btn.type = "button";
+          var cls = "srow";
+          if (s.type === "chg") cls += " chg";
+          else if (s.type !== "slot") cls += " block" + (s.type === "break" ? " break" : "");
+          if (state.mode !== "idle" && i < state.idx) cls += " past";
+          if (state.mode !== "idle" && i === state.idx && state.mode !== "done") cls += " now";
+          btn.className = cls;
+          btn.setAttribute("aria-label", "Start from " + segTitle(s) + ", " + segWindow(s));
+          var time = '<span class="time">' + segWindow(s).replace(" PM", "") + '</span>';
+          if (s.type === "slot") {
+            btn.innerHTML = time +
+              '<span class="who a' + (s.a === "—" ? " empty" : "") + '"><small>Net A · bowlers</small>' + s.a + '</span>' +
+              '<span class="who b' + (s.b === "—" ? " empty" : "") + '"><small>Net B · machine</small>' + s.b + '</span>';
+          } else if (s.type === "chg") {
+            btn.innerHTML = time + '<span class="what">Changeover · 1 min</span>';
+          } else {
+            btn.innerHTML = time + '<span class="what">' + s.label + ' · ' + (s.dur / 60) + ' min</span>';
+          }
+          btn.addEventListener("click", function(){
+            unlockAudio();
+            startFrom(i);
+            var copy = alertCopy("end", i - 1);
+            if (SEGMENTS[i].type === "slot") speak(pairText(SEGMENTS[i]) + ". Ten minutes.");
+            else if (SEGMENTS[i].label) speak(SEGMENTS[i].label + ".");
+            showBanner("Started from " + segTitle(SEGMENTS[i]).toLowerCase() + " — " + segWindow(SEGMENTS[i]), "info");
+            window.scrollTo({ top:0, behavior:"smooth" });
+          });
+          els.sched.appendChild(btn);
+        });
+      }
+
+      /* ---------------- Init ---------------- */
+      restore();
+      soundToggle.checked = state.sound;
+      voiceToggle.checked = state.voice;
+      if (state.mode === "running") {
+        /* Recover after a refresh: fast-forward silently to the right segment. */
+        var guard = 0;
+        while (remainingMs() <= 0 && guard++ < SEGMENTS.length + 2) {
+          var overshoot = -remainingMs(), i = state.idx + 1;
+          if (i >= SEGMENTS.length) {
+            state.mode = "done"; state.idx = SEGMENTS.length - 1; state.remainingMs = 0; break;
+          }
+          state.idx = i; state.fired = {};
+          state.endsAt = Date.now() + SEGMENTS[i].dur * 1000 - overshoot;
+          if (remainingMs() / 1000 <= 180) state.fired.padup = true;
+          if (remainingMs() / 1000 <= 60) state.fired.lastmin = true;
+        }
+        requestWake();
+      }
+      renderSchedule();
+      render();
+    </script>
+  </body>
+</html>
